@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>KRUSKAL RUSH - 크루스칼 알고리즘 체험 웹앱</title>
+  <meta name="description" content="수학축전 체험용 크루스칼 알고리즘 인터랙티브 게임. 최소 비용으로 모든 도시를 연결하라!">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app" class="app-container">
+    
+    <!-- 배경 애니메이션 요소 -->
+    <div class="bg-glow bg-glow-1"></div>
+    <div class="bg-glow bg-glow-2"></div>
+    <div class="bg-grid"></div>
+
+    <!-- ==================== 1. 시작 화면 (Title Screen) ==================== -->
+    <section id="screen-start" class="screen active">
+      <div class="title-card glass-panel">
+        <div class="badge-tag">수학축전 알고리즘 탐험</div>
+        <h1 class="main-title">
+          <span class="highlight-cyan">KRUSKAL</span>
+          <span class="highlight-amber">RUSH</span>
+        </h1>
+        <p class="sub-title">“최소 비용으로 모든 도시를 연결하라!”</p>
+
+        <div class="feature-pills">
+          <span class="pill">🌐 그래프 탐구</span>
+          <span class="pill">🌲 최소 신장 트리</span>
+          <span class="pill">⚡ 그리디 알고리즘</span>
+        </div>
+
+        <div class="menu-buttons">
+          <button id="btn-start-tutorial" class="btn btn-primary btn-lg pulse-btn">
+            <span class="btn-icon">🚀</span>
+            <div class="btn-text-group">
+              <strong>튜토리얼 시작</strong>
+              <small>규칙을 직접 발견하는 체험 모드</small>
+            </div>
+          </button>
+
+          <button id="btn-start-challenge" class="btn btn-secondary btn-lg">
+            <span class="btn-icon">⚡</span>
+            <div class="btn-text-group">
+              <strong>챌린지 모드</strong>
+              <small>다양한 난이도 실전 타임어택</small>
+            </div>
+          </button>
+
+          <button id="btn-open-rules" class="btn btn-ghost">
+            <span class="btn-icon">📖</span> 게임 방법 및 원리
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 2. 메인 게임/튜토리얼 화면 (Play Screen) ==================== -->
+    <section id="screen-game" class="screen hidden">
+      <!-- 상단 네비게이션 헤더 -->
+      <header class="game-header glass-panel">
+        <div class="header-left">
+          <button id="btn-home" class="icon-btn" title="시작 화면으로">🏠</button>
+          <div class="mode-badge-wrap">
+            <span id="current-mode-tag" class="mode-badge">TUTORIAL</span>
+            <span id="current-difficulty-tag" class="diff-badge hidden">BASIC</span>
+          </div>
+        </div>
+
+        <!-- 실시간 상태 표시창 (HUD) -->
+        <div class="hud-stats">
+          <div class="hud-item hud-timer" id="hud-timer-box">
+            <span class="hud-label">TIME</span>
+            <span id="stat-time" class="hud-value">00:00</span>
+          </div>
+
+          <div class="hud-item">
+            <span class="hud-label">현재 비용</span>
+            <span id="stat-cost" class="hud-value highlight-amber">0</span>
+          </div>
+
+          <div class="hud-item">
+            <span class="hud-label">선택 간선</span>
+            <span class="hud-value">
+              <span id="stat-edges-count" class="highlight-cyan">0</span>
+              <span class="hud-sub">/ <span id="stat-edges-target">4</span></span>
+            </span>
+          </div>
+
+          <div class="hud-item hud-connection">
+            <span class="hud-label">연결 상태</span>
+            <span id="stat-connection-badge" class="status-pill status-disconnected">
+              <span class="status-dot"></span>
+              <span id="stat-connection-text">연결 안 됨</span>
+            </span>
+          </div>
+        </div>
+
+        <div class="header-right">
+          <button id="btn-sound-toggle" class="icon-btn" title="소리 켜기/끄기">🔊</button>
+          <button id="btn-help-modal" class="icon-btn" title="도움말">❓</button>
+        </div>
+      </header>
+
+      <!-- 튜토리얼 전용 미션 알림 바 -->
+      <div id="tutorial-mission-bar" class="mission-bar glass-panel hidden">
+        <div class="mission-icon">🎯</div>
+        <div class="mission-content">
+          <h4 id="tutorial-mission-title">Mission 1: 모든 도시를 연결하세요!</h4>
+          <p id="tutorial-mission-desc">도로(간선)를 클릭하여 5개의 모든 도시가 서로 이동할 수 있도록 만들어보세요.</p>
+        </div>
+        <div id="tutorial-next-btn-wrap" class="hidden">
+          <button id="btn-tutorial-next" class="btn btn-primary btn-sm">다음 미션 ➔</button>
+        </div>
+      </div>
+
+      <!-- 메인 인터랙티브 그래프 캔버스 영역 -->
+      <main class="canvas-wrapper glass-panel">
+        <!-- 사이클 감지 알림 토스트 (Loop Alert) -->
+        <div id="loop-alert-toast" class="loop-alert-box hidden">
+          <div class="alert-icon">🚨</div>
+          <div class="alert-text">
+            <strong>LOOP ALERT!</strong>
+            <p>이 도로가 없어도 이미 서로 이동할 수 있어요! (사이클 발생)</p>
+          </div>
+        </div>
+
+        <!-- SVG 그래프 렌더링 컨테이너 -->
+        <div class="svg-container" id="svg-container">
+          <svg id="graph-svg" viewBox="0 0 800 560" preserveAspectRatio="xMidYMid meet">
+            <!-- 동적으로 생성되는 간선(Edges) 및 정점(Nodes) 레이어 -->
+            <defs>
+              <filter id="glow-cyan" filterUnits="userSpaceOnUse" x="0" y="0" width="800" height="560">
+                <feGaussianBlur stdDeviation="4" result="blur" />
+                <feComposite in="SourceGraphic" in2="blur" operator="over" />
+              </filter>
+              <filter id="glow-red" filterUnits="userSpaceOnUse" x="0" y="0" width="800" height="560">
+                <feGaussianBlur stdDeviation="6" result="blur" />
+                <feComposite in="SourceGraphic" in2="blur" operator="over" />
+              </filter>
+            </defs>
+            <g id="svg-edges-layer"></g>
+            <g id="svg-nodes-layer"></g>
+          </svg>
+        </div>
+
+        <!-- 힌트 / 빠른 가이드 텍스트 -->
+        <div class="canvas-footer-tip">
+          <span>💡 도로 선이나 비용 숫자를 터치/클릭하여 선택 또는 해제할 수 있습니다.</span>
+        </div>
+      </main>
+
+      <!-- 하단 컨트롤 바 -->
+      <footer class="game-footer glass-panel">
+        <div class="footer-left">
+          <button id="btn-undo" class="btn btn-secondary">
+            <span>↩️ 되돌리기</span>
+          </button>
+          <button id="btn-reset" class="btn btn-ghost-danger">
+            <span>🔄 초기화</span>
+          </button>
+        </div>
+
+        <div class="footer-center" id="difficulty-selector-wrap">
+          <div class="diff-btn-group">
+            <button class="diff-btn active" data-diff="BASIC">BASIC (5정점)</button>
+            <button class="diff-btn" data-diff="NORMAL">NORMAL (7정점)</button>
+            <button class="diff-btn" data-diff="EXPERT">EXPERT (9정점)</button>
+          </div>
+        </div>
+
+        <div class="footer-right">
+          <button id="btn-submit" class="btn btn-success btn-lg">
+            <span>✅ 연결 완료 판정</span>
+          </button>
+        </div>
+      </footer>
+    </section>
+
+    <!-- ==================== 3. Kruskal 규칙 발견 팝업 모달 ==================== -->
+    <div id="modal-discovery" class="modal-backdrop hidden">
+      <div class="modal-card glass-panel modal-discovery-card">
+        <div class="discovery-badge">💡 알고리즘의 비밀 발견!</div>
+        <h2>“혹시 이런 규칙을 사용했나요?”</h2>
+        
+        <div class="rules-discovery-list">
+          <div class="rule-item">
+            <span class="rule-num">1</span>
+            <div class="rule-desc">
+              <strong>가장 싼 도로부터</strong> 차례대로 살펴본다.
+            </div>
+          </div>
+          <div class="rule-item">
+            <span class="rule-num">2</span>
+            <div class="rule-desc">
+              사이클(불필요한 순환길)이 생기지 않으면 <strong>선택</strong>한다.
+            </div>
+          </div>
+          <div class="rule-item">
+            <span class="rule-num">3</span>
+            <div class="rule-desc">
+              사이클이 생기면 과감히 <strong>건너뛴다(제외)</strong>.
+            </div>
+          </div>
+          <div class="rule-item">
+            <span class="rule-num">4</span>
+            <div class="rule-desc">
+              모든 도시가 연결될 때까지(<strong>간선 n-1개</strong>) 반복한다.
+            </div>
+          </div>
+        </div>
+
+        <div class="algorithm-announcement">
+          <p class="announce-sub">여러분이 방금 직관적으로 발견한 이 방법이 바로</p>
+          <h3 class="announce-title">🎉 Kruskal Algorithm (크루스칼 알고리즘)입니다!</h3>
+        </div>
+
+        <div class="modal-actions">
+          <button id="btn-discovery-to-challenge" class="btn btn-primary btn-lg pulse-btn">
+            ⚡ 실전 챌린지 도전하기
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== 4. 판정 및 결과 모달 (Result Modal) ==================== -->
+    <div id="modal-result" class="modal-backdrop hidden">
+      <div class="modal-card glass-panel modal-result-card">
+        <div id="result-badge-container" class="result-rank-badge">
+          <!-- 🥇 Kruskal Master / 🥈 Graph Expert / 🥉 Network Rookie -->
+          <div id="rank-icon" class="rank-icon">🥇</div>
+          <h2 id="rank-title">Kruskal Master</h2>
+          <p id="rank-subtitle">완벽한 최소 비용 신장 트리를 찾아냈습니다!</p>
+        </div>
+
+        <!-- 상세 결과 스탯 그리드 -->
+        <div class="result-stats-grid">
+          <div class="res-stat-card">
+            <span class="res-label">내 건설 비용</span>
+            <span id="res-user-cost" class="res-val highlight-amber">14</span>
+          </div>
+          <div class="res-stat-card">
+            <span class="res-label">최적 MST 비용</span>
+            <span id="res-optimal-cost" class="res-val highlight-cyan">14</span>
+          </div>
+          <div class="res-stat-card">
+            <span class="res-label">소요 시간</span>
+            <span id="res-time" class="res-val">18.4초</span>
+          </div>
+          <div class="res-stat-card">
+            <span class="res-label">사이클/실수</span>
+            <span id="res-mistakes" class="res-val">0회</span>
+          </div>
+        </div>
+
+        <!-- 최종 점수 카드 -->
+        <div class="res-score-banner">
+          <span class="score-label">FINAL SCORE</span>
+          <span id="res-final-score" class="score-number">1,800</span>
+          <span class="score-unit">PTS</span>
+        </div>
+
+        <!-- 수학 개념 피드백 요약 박스 -->
+        <div class="math-feedback-box">
+          <div class="feedback-item">
+            <span class="fb-badge">신장 트리(Spanning Tree)</span>
+            <span>모든 도시(n개)를 사이클 없이 연결하는 도로망 (간선 수: <strong>n-1개</strong>)</span>
+          </div>
+          <div class="feedback-item">
+            <span class="fb-badge">최소 신장 트리(MST)</span>
+            <span>가능한 모든 신장 트리 중 건설 비용(가중치)의 합이 가장 최소인 트리</span>
+          </div>
+        </div>
+
+        <!-- 버튼 그룹 -->
+        <div class="modal-actions result-actions">
+          <button id="btn-result-retry" class="btn btn-primary">
+            <span id="btn-result-retry-text">🔄 동일 문제 다시 도전</span>
+          </button>
+          <button id="btn-result-new-problem" class="btn btn-secondary hidden">
+            <span>🎲 새 문제 생성</span>
+          </button>
+          <button id="btn-result-diff" class="btn btn-secondary">
+            <span>🎚️ 난이도 변경</span>
+          </button>
+          <button id="btn-result-theory" class="btn btn-ghost">
+            <span>📚 크루스칼 원리 보기</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== 5. 게임 방법 및 학습 원리 모달 (Help/Rules Modal) ==================== -->
+    <div id="modal-rules" class="modal-backdrop hidden">
+      <div class="modal-card glass-panel modal-rules-card">
+        <div class="modal-header">
+          <h2>📖 크루스칼 알고리즘 & 게임 규칙</h2>
+          <button id="btn-close-rules" class="close-btn">&times;</button>
+        </div>
+
+        <div class="rules-body">
+          <section class="rules-section">
+            <h3>🎮 게임 방법</h3>
+            <ul>
+              <li><strong>목표:</strong> 최소의 건설 비용으로 <strong>모든 도시</strong>가 서로 연결되도록 도로를 선택하세요.</li>
+              <li><strong>조작:</strong> 연결할 도로(선) 또는 비용 뱃지 숫자를 터치/클릭합니다.</li>
+              <li><strong>주의:</strong> 이미 다른 길로 이동할 수 있는 두 도시를 또 연결하면 <strong class="text-danger">사이클(불필요한 도로)</strong>이 생겨 감점됩니다!</li>
+            </ul>
+          </section>
+
+          <section class="rules-section">
+            <h3>🌲 핵심 수학 개념</h3>
+            <div class="concept-cards">
+              <div class="concept-card">
+                <strong>정점 (Vertex)</strong>
+                <p>연결 대상인 각 도시</p>
+              </div>
+              <div class="concept-card">
+                <strong>간선 (Edge)</strong>
+                <p>도시 사이를 잇는 도로</p>
+              </div>
+              <div class="concept-card">
+                <strong>가중치 (Weight)</strong>
+                <p>도로를 건설하는 비용</p>
+              </div>
+              <div class="concept-card">
+                <strong>신장 트리 공식</strong>
+                <p>정점 n개 ➔ 간선 <strong>n-1개</strong></p>
+              </div>
+            </div>
+          </section>
+
+          <section class="rules-section">
+            <h3>⚡ 크루스칼(Kruskal)의 그리디 전략</h3>
+            <p>1. 모든 도로를 <strong>비용이 작은 순서대로 정렬</strong>합니다.</p>
+            <p>2. 가장 저렴한 도로를 고르고, 사이클이 생기지 않으면 <strong>채택</strong>합니다.</p>
+            <p>3. 사이클이 생기면 과감히 <strong>버립니다</strong>.</p>
+            <p>4. 선택한 도로가 <strong>(도시 수 - 1)</strong>개가 될 때까지 반복하면 <strong>최적의 최소 비용</strong>이 완성됩니다!</p>
+          </section>
+        </div>
+
+        <div class="modal-actions">
+          <button id="btn-rules-confirm" class="btn btn-primary">확인했습니다</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
